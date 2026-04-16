@@ -1,0 +1,2 @@
+gcc nomefile.c -0 nomefil => compila
+./nomefile => esegue
