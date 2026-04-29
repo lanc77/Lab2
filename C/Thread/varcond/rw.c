@@ -14,18 +14,20 @@
 // inclusi il numero di lettori attivi, lo stato di scrittura, il numero di scrittori in attesa, la condition variable e il mutex associato alla condition variable.
 
 typedef struct {
-  int readers;
-  bool writing;
-  int wpending;
-  pthread_cond_t cond;   // condition variable
+  int readers; // numero di lettori attivi
+  bool writing;  // stato di scrittura, true se c'è uno scrittore attivo, false altrimenti
+  int wpending;  // numero di scrittori in attesa, usato per garantire l'equità tra lettori e scrittori, 
+                 //evitando che i scrittori vengano messi in attesa indefinita se continuano ad arrivare lettori.
+    
+  pthread_cond_t cond;   // condition variable 
   pthread_mutex_t mutex; // mutex associato alla condition variable
 } rw;
 
 
 // inizializza rw, ne scrittori ne lettori 
-void rw_init(rw *z)
+void rw_init(rw *z)  
 {
-  z->readers = z->wpending = 0;
+  z->readers = z->wpending = 0; 
   z->writing = false;
   xpthread_cond_init(&z->cond,NULL,QUI);
   xpthread_mutex_init(&z->mutex,NULL,QUI);
@@ -34,7 +36,7 @@ void rw_init(rw *z)
 // inizio uso da parte di un reader
 void read_lock(rw *z)
 {
-  fprintf(stderr,"%2d read request\n", gettid()%100);
+  fprintf(stderr,"%2d read request\n", gettid()%100);  
   pthread_mutex_lock(&z->mutex);
   // se si elimina il test su z->wpending si ha la soluzione unfair per gli scrittori 
   while(z->writing==true || z->wpending>0)
@@ -85,8 +87,8 @@ void write_unlock(rw *z)
 
 void *lettore(void *arg)
 {
-  rw *z = (rw *)arg;
-  read_lock(z);
+  rw *z = (rw *)arg;  // cast del puntatore arg al tipo rw, in modo da poter accedere ai campi della struct rw che contiene i dati necessari per gestire la sincronizzazione tra i thread lettori e scrittori.
+  read_lock(z);  
   sleep(1);
   read_unlock(z);
   return NULL;
@@ -94,7 +96,7 @@ void *lettore(void *arg)
 
 void *scrittore(void *arg)
 {
-  rw *z = (rw *)arg;
+  rw *z = (rw *)arg;   
   write_lock(z);
   sleep(1);
   write_unlock(z);
@@ -105,11 +107,15 @@ void *scrittore(void *arg)
 
 int main(int argc, char *argv[])
 {
-  rw z;
-  rw_init(&z);
+  rw z;   // variabile condivisa tra i thread lettori e scrittori, che contiene i dati necessari per gestire la sincronizzazione tra i thread lettori e scrittori, 
+          //inclusi il numero di lettori attivi, lo stato di scrittura, il numero di scrittori in attesa, la condition variable e il mutex associato alla condition variable.
+  rw_init(&z);  // chiammo la funzione rw_init per inizializzare la variabile rw
+
   // thread che usano la rw
-  pthread_t t[20];
+  pthread_t t[20];   // array di identificatori di thread, usato per creare e gestire i thread lettori e scrittori che accedono alla variabile rw condivisa.
   int i=0;
+
+  // creo 20 thread, alcuni lettori e alcuni scrittori, che accedono alla variabile rw condivisa per testare la sincronizzazione tra i thread lettori e scrittori,
   xpthread_create(&t[i++],NULL, &lettore, &z, QUI);
   xpthread_create(&t[i++],NULL, &lettore, &z, QUI);
   xpthread_create(&t[i++],NULL, &scrittore, &z, QUI);
@@ -124,6 +130,9 @@ int main(int argc, char *argv[])
   xpthread_create(&t[i++],NULL, &lettore, &z, QUI);
   xpthread_create(&t[i++],NULL, &lettore, &z, QUI);
   xpthread_create(&t[i++],NULL, &lettore, &z, QUI);
+
+
+
   // attendo tutti i thread altrimenti terminano tutti
   for(int j=0; j<i; j++)
     xpthread_join(t[j],NULL,QUI);
